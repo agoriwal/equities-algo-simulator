@@ -1,0 +1,12 @@
+{
+  "name": "equities-algo-simulator",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "quickfix",
+    "librdkafka",
+    "hiredis",
+    "nlohmann-json",
+    "prometheus-cpp",
+    "gtest"
+  ]
+}
