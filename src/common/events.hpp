@@ -11,8 +11,8 @@ namespace eq {
     struct OrderAccepted {
         OrderId order_id{};
         std::string client_id;
-        std::string cl_order_id;
-        std::string synbol;
+        std::string cl_ord_id;
+        std::string symbol;
         Side side{};
         OrderType ord_type{};
         TimeInForce tif{};
@@ -49,7 +49,7 @@ namespace eq {
         ChildOrderId child_order_id{};
         std::string venue_id;
         Price price{};
-        Qty fiil_qty{};
+        Qty fill_qty{};
         Qty cum_qty{};
         Qty leaves_qty{};
         bool is_final{};
