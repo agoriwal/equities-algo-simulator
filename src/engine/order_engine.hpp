@@ -6,6 +6,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include <deque>
 
 #include "common/events.hpp"
 #include "common/types.hpp"
@@ -61,6 +62,9 @@ class OrderEngine {
     public:
         explicit OrderEngine(RiskLimits limits = {}, EventSink sink = nullptr, std::uint64_t id_base = 1);
 
+        void set_trading_enabled(bool enabled) noexcept { trading_enabled_ = enabled; }
+        bool is_trading_enabled() const noexcept { return trading_enabled_; }
+
         Result<OrderId> submit_order(const NewOrderRequest& req, const std::vector<std::string>& venues, TimestampNs now);
 
         Result<Qty> on_venue_fill(ChildOrderId child_id, Qty fill_qty, Price fill_price, TimestampNs now);
@@ -86,6 +90,9 @@ class OrderEngine {
         std::unordered_map<OrderId, ParentOrder> orders_;
         std::unordered_map<ChildOrderId, ChildSlice> slices_;
         std::multimap<TimestampNs, OrderId> expiry_index_;
+
+        bool trading_enabled_{true}; 
+        std::deque<TimestampNs> recent_order_timestamps_;  
     };
 
 }

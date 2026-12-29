@@ -189,3 +189,39 @@ TEST_F(OrderEngineTest, ExpirySweepFreesOverdueOrders) {
   engine.erase(res.value);
   EXPECT_EQ(engine.open_order_count(), 0u);
 }
+
+TEST_F(OrderEngineTest, KillSwitchAndRateThrottleProtection) {
+  NewOrderRequest req{
+      .client_id = "ALGO_CLIENT1",
+      .cl_ord_id = "ORD-300",
+      .symbol = "AAPL",
+      .side = Side::Buy,
+      .ord_type = OrderType::Limit,
+      .price = 150 * kPriceScale,
+      .qty = 10 * kQtyScale};
+
+  // 1. Trip Kill Switch -> New orders rejected with TradingHalted
+  engine.set_trading_enabled(false);
+  EXPECT_FALSE(engine.is_trading_enabled());
+  auto halted = engine.submit_order(req, {"VENUE1"}, 1'000'000'000LL);
+  EXPECT_FALSE(halted.ok());
+  EXPECT_EQ(halted.error, ErrorCode::TradingHalted);
+
+  // 2. Re-enable trading -> Order succeeds
+  engine.set_trading_enabled(true);
+  auto ok_res = engine.submit_order(req, {"VENUE1"}, 1'000'000'000LL);
+  ASSERT_TRUE(ok_res.ok());
+
+  // 3. Verify 1-second sliding-window throttle with max_orders_per_sec = 2
+  OrderEngine throttled_engine{RiskLimits{.max_orders_per_sec = 2}, nullptr, 2};
+  EXPECT_TRUE(throttled_engine.submit_order(req, {"VENUE1"}, 2'000'000'000LL).ok());
+  EXPECT_TRUE(throttled_engine.submit_order(req, {"VENUE1"}, 2'200'000'000LL).ok());
+
+  // 3rd order within the same 1s window -> ThrottleExceeded
+  auto throttled = throttled_engine.submit_order(req, {"VENUE1"}, 2'500'000'000LL);
+  EXPECT_FALSE(throttled.ok());
+  EXPECT_EQ(throttled.error, ErrorCode::ThrottleExceeded);
+
+  // Once 1s window slides past 2'000'000'000LL (at 3'000'000'001LL) -> Accepted again
+  EXPECT_TRUE(throttled_engine.submit_order(req, {"VENUE1"}, 3'000'000'001LL).ok());
+}

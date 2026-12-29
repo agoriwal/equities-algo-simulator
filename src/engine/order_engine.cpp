@@ -20,6 +20,25 @@ namespace eq
 
     Result<OrderId> OrderEngine::submit_order(const NewOrderRequest &req, const std::vector<std::string> &venues, TimestampNs now)
     {
+        // Operational Kill-Switch Gate
+        if (!trading_enabled_)
+        {
+            return {ErrorCode::TradingHalted, 0};
+        }
+        // Sliding-Window Order-Rate Throttle (1 second = 1,000,000,000 ns)
+        if (limits_.max_orders_per_sec > 0)
+        {
+            const TimestampNs window_start = now - 1'000'000'000LL;
+            while (!recent_order_timestamps_.empty() &&
+                   recent_order_timestamps_.front() <= window_start)
+            {
+                recent_order_timestamps_.pop_front();
+            }
+            if (recent_order_timestamps_.size() >= limits_.max_orders_per_sec)
+            {
+                return {ErrorCode::ThrottleExceeded, 0};
+            }
+        }
         if (req.client_id.empty() || req.symbol.empty() || req.qty <= 0 || (req.qty % kQtyScale) != 0)
         {
             return {ErrorCode::InvalidOrder, 0};
@@ -121,6 +140,10 @@ namespace eq
         if (order.expires_at > 0)
         {
             expiry_index_.emplace(order.expires_at, order_id);
+        }
+        if (limits_.max_orders_per_sec > 0)
+        {
+            recent_order_timestamps_.push_back(now);
         }
         orders_.emplace(order_id, std::move(order));
         return {ErrorCode::Ok, order_id};

@@ -31,6 +31,8 @@ namespace eq {
         Overfill,
         PriceViolation,
         UnauthorizedClient,
+        TradingHalted,
+        ThrottleExceeded,
     };
 
     constexpr bool is_terminal(OrderStatus s) noexcept {
@@ -55,6 +57,8 @@ namespace eq {
             case ErrorCode::Overfill: return "Overfill";
             case ErrorCode::PriceViolation: return "PriceViolation";
             case ErrorCode::UnauthorizedClient: return "UnauthorizedClient";
+            case ErrorCode::TradingHalted: return "TradingHalted";
+            case ErrorCode::ThrottleExceeded: return "ThrottleExceeded";
         }
         return "Unknown";
     }
@@ -71,5 +75,6 @@ namespace eq {
         Qty max_order_qty{100'000 * kQtyScale};
         Price max_notional{10'000'000 * kPriceScale};
         Price tick_size{10'000};
+        std::uint32_t max_orders_per_sec{1'000}; 
     };
 }
