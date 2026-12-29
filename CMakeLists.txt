@@ -20,6 +20,7 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(prometheus-cpp CONFIG REQUIRED)
 find_package(GTest CONFIG REQUIRED)
 
+# Render QuickFIX session configuration into build/gateway.cfg
 configure_file(config/gateway.cfg.in ${CMAKE_BINARY_DIR}/gateway.cfg @ONLY)
 
 # 1. Core zero-I/O equities engine library
@@ -35,19 +36,27 @@ add_library(algo_fix
 target_include_directories(algo_fix PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(algo_fix PUBLIC algo_engine quickfix)
 
-# 3. Off-hot-path event codec & bounded dispatcher library
+# 3. Off-hot-path event codec, dispatcher & Kafka publisher
 add_library(algo_messaging
   src/messaging/event_codec.cpp
   src/messaging/event_dispatcher.cpp
+  src/messaging/kafka_publisher.cpp
 )
 target_include_directories(algo_messaging PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-target_link_libraries(algo_messaging PUBLIC algo_engine nlohmann_json::nlohmann_json)
+target_link_libraries(algo_messaging PUBLIC algo_engine nlohmann_json::nlohmann_json RdKafka::rdkafka++)
+
+# 4. Redis state store projection
+add_library(algo_store
+  src/store/redis_store.cpp
+)
+target_include_directories(algo_store PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(algo_store PUBLIC algo_engine hiredis::hiredis)
 
 # Main executable
 add_executable(equities_algo_simulator src/main.cpp)
-target_link_libraries(equities_algo_simulator PRIVATE algo_fix algo_messaging)
+target_link_libraries(equities_algo_simulator PRIVATE algo_fix algo_messaging algo_store)
 
-# Unit tests
+# Tests
 enable_testing()
 
 add_executable(test_engine tests/test_engine.cpp)
@@ -59,7 +68,11 @@ target_link_libraries(test_gateway PRIVATE algo_fix GTest::gtest_main)
 add_executable(test_messaging tests/test_messaging.cpp)
 target_link_libraries(test_messaging PRIVATE algo_messaging GTest::gtest_main)
 
+add_executable(test_integration tests/test_integration.cpp)
+target_link_libraries(test_integration PRIVATE algo_messaging algo_store GTest::gtest_main)
+
 include(GoogleTest)
 gtest_discover_tests(test_engine)
 gtest_discover_tests(test_gateway)
 gtest_discover_tests(test_messaging)
+gtest_discover_tests(test_integration PROPERTIES LABELS "integration")
