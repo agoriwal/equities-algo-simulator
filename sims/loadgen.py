@@ -96,12 +96,12 @@ class LoadGenerator:
                 [
                     (11, cl_ord_id),
                     (55, sym),
-                    (54, "1"),      # Buy
+                    (54, "1"),  # Buy
                     (60, fix_utc_timestamp()),
-                    (38, 100),      # 100 shares
-                    (40, "2"),      # Limit
+                    (38, 100),  # 100 shares
+                    (40, "2"),  # Limit
                     (44, "150.25"),
-                    (59, "0"),      # DAY
+                    (59, "0"),  # DAY
                 ],
             )
             next_send += interval
@@ -180,7 +180,9 @@ async def main_async(args: argparse.Namespace) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Open-loop FIX 4.4 Equities Load Generator")
+    parser = argparse.ArgumentParser(
+        description="Open-loop FIX 4.4 Equities Load Generator"
+    )
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=5001)
     parser.add_argument("--dealers", "--venues", type=int, default=4)

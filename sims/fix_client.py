@@ -46,7 +46,9 @@ class AsyncFixInitiator:
         self.out_seq += 1
         return msg
 
-    async def send(self, msg_type: str, fields: list[tuple[int, str | int | float]]) -> None:
+    async def send(
+        self, msg_type: str, fields: list[tuple[int, str | int | float]]
+    ) -> None:
         if not self.writer:
             return
         msg = self._new_message(msg_type)
@@ -99,7 +101,9 @@ class AsyncFixInitiator:
                 msg_type = msg.get(35)
                 if msg_type == b"A":
                     self.logged_on.set()
-                elif msg_type == b"1":  # TestRequest -> reply with Heartbeat (112=TestReqID)
+                elif (
+                    msg_type == b"1"
+                ):  # TestRequest -> reply with Heartbeat (112=TestReqID)
                     req_id = msg.get(112)
                     fields = [(112, req_id.decode())] if req_id else []
                     await self.send("0", fields)

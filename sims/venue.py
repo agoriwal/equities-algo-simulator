@@ -3,6 +3,7 @@ import random
 import simplefix
 from sims.fix_client import AsyncFixInitiator, fix_utc_timestamp
 
+
 class SimulatedVenue:
     def __init__(
         self,
@@ -48,16 +49,31 @@ class SimulatedVenue:
         qty = int(float(msg.get(38).decode()))
         price = float(msg.get(44).decode()) if msg.get(44) else 150.00
 
-        await asyncio.sleep(random.uniform(self.min_delay_ms, self.max_delay_ms) / 1000.0)
+        await asyncio.sleep(
+            random.uniform(self.min_delay_ms, self.max_delay_ms) / 1000.0
+        )
 
         if qty >= 2 and random.random() < self.partial_fill_prob:
             first_qty = qty // 2
             second_qty = qty - first_qty
-            await self._send_fill(cl_ord_id, symbol, side, first_qty, qty, first_qty, price, is_final=False)
+            await self._send_fill(
+                cl_ord_id,
+                symbol,
+                side,
+                first_qty,
+                qty,
+                first_qty,
+                price,
+                is_final=False,
+            )
             await asyncio.sleep(random.uniform(0.2, 0.8) / 1000.0)
-            await self._send_fill(cl_ord_id, symbol, side, second_qty, qty, qty, price, is_final=True)
+            await self._send_fill(
+                cl_ord_id, symbol, side, second_qty, qty, qty, price, is_final=True
+            )
         else:
-            await self._send_fill(cl_ord_id, symbol, side, qty, qty, qty, price, is_final=True)
+            await self._send_fill(
+                cl_ord_id, symbol, side, qty, qty, qty, price, is_final=True
+            )
 
     async def _send_fill(
         self,
