@@ -20,7 +20,6 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(prometheus-cpp CONFIG REQUIRED)
 find_package(GTest CONFIG REQUIRED)
 
-# Render QuickFIX session configuration into build/gateway.cfg
 configure_file(config/gateway.cfg.in ${CMAKE_BINARY_DIR}/gateway.cfg @ONLY)
 
 # 1. Core zero-I/O equities engine library
@@ -52,9 +51,19 @@ add_library(algo_store
 target_include_directories(algo_store PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(algo_store PUBLIC algo_engine hiredis::hiredis)
 
-# Main executable
+# 5. Prometheus metrics observer
+add_library(algo_metrics
+  src/metrics/prometheus_observer.cpp
+)
+target_include_directories(algo_metrics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(algo_metrics PUBLIC algo_fix prometheus-cpp::pull)
+
+# Runnable executables
 add_executable(equities_algo_simulator src/main.cpp)
 target_link_libraries(equities_algo_simulator PRIVATE algo_fix algo_messaging algo_store)
+
+add_executable(algo_gateway src/apps/algo_gateway.cpp)
+target_link_libraries(algo_gateway PRIVATE algo_fix algo_messaging algo_store algo_metrics)
 
 # Tests
 enable_testing()
