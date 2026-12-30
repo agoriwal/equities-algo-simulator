@@ -12,39 +12,46 @@
 
 using namespace eq;
 
-namespace {
+namespace
+{
 
-struct SentMessage {
-  FIX::SessionID session_id;
-  FIX::Message msg;
-};
+  struct SentMessage
+  {
+    FIX::SessionID session_id;
+    FIX::Message msg;
+  };
 
-class FakeFixSender : public FixSender {
- public:
-  std::vector<SentMessage> sent;
+  class FakeFixSender : public FixSender
+  {
+  public:
+    std::vector<SentMessage> sent;
 
-  bool send_to_target(FIX::Message& msg, const FIX::SessionID& session_id) override {
-    sent.push_back(SentMessage{session_id, msg});
-    return true;
-  }
+    bool send_to_target(FIX::Message &msg, const FIX::SessionID &session_id) override
+    {
+      sent.push_back(SentMessage{session_id, msg});
+      return true;
+    }
 
-  void clear() { sent.clear(); }
-};
+    void clear() { sent.clear(); }
+  };
 
-}  // namespace
+} // namespace
 
-class FixGatewayTest : public ::testing::Test {
- protected:
+class FixGatewayTest : public ::testing::Test
+{
+protected:
   TimestampNs fake_now{1'000'000'000LL};
   OrderEngine engine{RiskLimits{}, nullptr, 1};
   FakeFixSender sender;
-  FixGateway gateway{engine, sender, null_observer(), [this]() { return fake_now; }};
+  FixGateway gateway{engine, sender, null_observer(), [this]()
+                     { return fake_now; }};
 
   FIX::SessionID client1{"FIX.4.4", "ALGO_GW", "ALGO_CLIENT1"};
   FIX::SessionID venue1{"FIX.4.4", "ALGO_GW", "VENUE1"};
   FIX::SessionID venue2{"FIX.4.4", "ALGO_GW", "VENUE2"};
 
-  void SetUp() override {
+  void SetUp() override
+  {
     gateway.register_session_role("ALGO_CLIENT1", SessionRole::Client);
     gateway.register_session_role("VENUE1", SessionRole::Venue);
     gateway.register_session_role("VENUE2", SessionRole::Venue);
@@ -55,7 +62,8 @@ class FixGatewayTest : public ::testing::Test {
   }
 };
 
-TEST_F(FixGatewayTest, RoutesNewOrderToTwoVenuesAndRelaysPartialAndFullFills) {
+TEST_F(FixGatewayTest, RoutesNewOrderToTwoVenuesAndRelaysPartialAndFullFills)
+{
   FIX44::NewOrderSingle nos;
   nos.set(FIX::ClOrdID("CL-101"));
   nos.set(FIX::Symbol("AAPL"));
@@ -120,7 +128,8 @@ TEST_F(FixGatewayTest, RoutesNewOrderToTwoVenuesAndRelaysPartialAndFullFills) {
   EXPECT_EQ(engine.open_order_count(), 0u);
 }
 
-TEST_F(FixGatewayTest, RejectsFractionalShareQtyAndWrongSessionRoles) {
+TEST_F(FixGatewayTest, RejectsFractionalShareQtyAndWrongSessionRoles)
+{
   // 1. Fractional OrderQty (100.4 shares) -> BusinessMessageReject
   FIX44::NewOrderSingle frac_nos;
   frac_nos.set(FIX::ClOrdID("CL-FRAC"));
@@ -146,7 +155,8 @@ TEST_F(FixGatewayTest, RejectsFractionalShareQtyAndWrongSessionRoles) {
             FIX::MsgType_BusinessMessageReject);
 }
 
-TEST_F(FixGatewayTest, CancelsOpenOrderViaOrderCancelRequest) {
+TEST_F(FixGatewayTest, CancelsOpenOrderViaOrderCancelRequest)
+{
   FIX44::NewOrderSingle nos;
   nos.set(FIX::ClOrdID("CL-CANCEL-1"));
   nos.set(FIX::Symbol("NVDA"));

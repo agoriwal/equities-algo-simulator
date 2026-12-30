@@ -443,4 +443,4 @@ namespace eq
         }
         sender_.send_to_target(nos, sit->second);
     }
-} // namespace eq
+}

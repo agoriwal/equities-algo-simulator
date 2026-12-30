@@ -18,6 +18,20 @@ namespace eq
         sink_(Event{++seq_, now, std::move(payload)});
     }
 
+    void OrderEngine::update_market_price(const std::string &symbol, Price ref_price)
+    {
+        if (!symbol.empty() && ref_price > 0)
+        {
+            market_prices_[symbol] = ref_price;
+        }
+    }
+
+    Price OrderEngine::get_market_price(const std::string &symbol) const noexcept
+    {
+        auto it = market_prices_.find(symbol);
+        return (it != market_prices_.end()) ? it->second : 0;
+    }
+
     Result<OrderId> OrderEngine::submit_order(const NewOrderRequest &req, const std::vector<std::string> &venues, TimestampNs now)
     {
         // Operational Kill-Switch Gate
@@ -65,6 +79,21 @@ namespace eq
             if (notional > limits_.max_notional)
             {
                 return {ErrorCode::RiskLimitExceeded, 0};
+            }
+            if (limits_.max_price_deviation_bps > 0)
+            {
+                const Price ref_px = get_market_price(req.symbol);
+                if (ref_px > 0)
+                {
+                    const Price diff = (req.price > ref_px) ? (req.price - ref_px) : (ref_px - req.price);
+                    // diff / ref_px > max_price_deviation_bps / 10,000
+                    const __int128 lhs = static_cast<__int128>(diff) * 10'000;
+                    const __int128 rhs = static_cast<__int128>(ref_px) * limits_.max_price_deviation_bps;
+                    if (lhs > rhs)
+                    {
+                        return {ErrorCode::PriceBandBreached, 0};
+                    }
+                }
             }
         }
 

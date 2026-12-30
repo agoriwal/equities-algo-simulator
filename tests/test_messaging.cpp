@@ -9,7 +9,8 @@
 
 using namespace eq;
 
-TEST(EventCodecTest, RoundTripsOrderAcceptedAndExecutedPayloads) {
+TEST(EventCodecTest, RoundTripsOrderAcceptedAndExecutedPayloads)
+{
   Event accepted_ev{
       .seq = 1,
       .ts = 1'700'000'000'000LL,
@@ -40,7 +41,8 @@ TEST(EventCodecTest, RoundTripsOrderAcceptedAndExecutedPayloads) {
   EXPECT_FALSE(deserialize_event(R"({"type":"UNKNOWN","order_id":1})").has_value());
 }
 
-TEST(EventDispatcherTest, DropsOnOverflowAndIsolatesThrowingConsumers) {
+TEST(EventDispatcherTest, DropsOnOverflowAndIsolatesThrowingConsumers)
+{
   EventDispatcher bounded_disp(2);
   Event ev{.seq = 1, .ts = 100, .payload = OrderCancelled{.order_id = 10, .leaves_qty = 0}};
 
@@ -50,11 +52,14 @@ TEST(EventDispatcherTest, DropsOnOverflowAndIsolatesThrowingConsumers) {
   EXPECT_EQ(bounded_disp.dropped_events(), 1u);
 
   std::atomic<int> healthy_count{0};
-  bounded_disp.add_consumer([](const Event&) { throw std::runtime_error("simulated failure"); });
-  bounded_disp.add_consumer([&healthy_count](const Event&) { healthy_count.fetch_add(1); });
+  bounded_disp.add_consumer([](const Event &)
+                            { throw std::runtime_error("simulated failure"); });
+  bounded_disp.add_consumer([&healthy_count](const Event &)
+                            { healthy_count.fetch_add(1); });
 
   bounded_disp.start();
-  for (int i = 0; i < 30 && bounded_disp.published_events() < 2; ++i) {
+  for (int i = 0; i < 30 && bounded_disp.published_events() < 2; ++i)
+  {
     std::this_thread::sleep_for(std::chrono::milliseconds(5));
   }
   bounded_disp.stop();

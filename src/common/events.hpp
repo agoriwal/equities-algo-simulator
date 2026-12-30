@@ -6,9 +6,11 @@
 
 #include "types.hpp"
 
-namespace eq {
+namespace eq
+{
 
-    struct OrderAccepted {
+    struct OrderAccepted
+    {
         OrderId order_id{};
         std::string client_id;
         std::string cl_ord_id;
@@ -22,7 +24,8 @@ namespace eq {
         TimestampNs expires_at{};
     };
 
-    struct ChildRouted {
+    struct ChildRouted
+    {
         OrderId order_id{};
         ChildOrderId child_order_id{};
         std::string venue_id;
@@ -30,21 +33,24 @@ namespace eq {
         Qty qty{};
     };
 
-    struct SliceCancelled {
+    struct SliceCancelled
+    {
         OrderId order_id{};
         ChildOrderId child_order_id{};
         std::string venue_id;
         Qty cancelled_qty{};
     };
 
-    struct SliceReplaced {
+    struct SliceReplaced
+    {
         OrderId order_id{};
         ChildOrderId child_order_id{};
         std::string venue_id;
         ChildOrderId replaced_by{};
     };
 
-    struct OrderExecuted {
+    struct OrderExecuted
+    {
         OrderId order_id{};
         ChildOrderId child_order_id{};
         std::string venue_id;
@@ -55,21 +61,24 @@ namespace eq {
         bool is_final{};
     };
 
-    struct OrderExpired {
+    struct OrderExpired
+    {
         OrderId order_id{};
         Qty leaves_qty{};
     };
 
-    struct OrderCancelled {
+    struct OrderCancelled
+    {
         OrderId order_id{};
         Qty leaves_qty{};
     };
 
     using EventPayload = std::variant<OrderAccepted, ChildRouted, SliceCancelled, SliceReplaced, OrderExecuted, OrderExpired, OrderCancelled>;
 
-    struct Event {
+    struct Event
+    {
         std::uint64_t seq{};
         TimestampNs ts{};
         EventPayload payload;
     };
-}  // namespace eq
+}
