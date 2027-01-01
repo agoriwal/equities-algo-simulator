@@ -6,9 +6,6 @@ on:
   pull_request:
     branches: [main]
 
-env:
-  VCPKG_BINARY_SOURCES: "clear;nuget,GitHub,readwrite"
-
 jobs:
   unit-and-config:
     name: 1. C++20 Unit Tests, Benchmark & Config Validation
@@ -21,6 +18,7 @@ jobs:
       - run: python -m sims.config_validator --dev config/risk_dev.json --prod config/risk_prod.json
       - name: Configure & Build (Release)
         run: |
+          sudo apt-get update && sudo apt-get install -y build-essential autoconf automake autoconf-archive libtool pkg-config
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
           cmake --build build -j
@@ -39,6 +37,7 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Build Gateway
         run: |
+          sudo apt-get update && sudo apt-get install -y build-essential autoconf automake autoconf-archive libtool pkg-config
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
           cmake --build build --target algo_gateway -j
@@ -100,6 +99,7 @@ jobs:
           EQ_KAFKA_BROKERS: "127.0.0.1:9092"
           EQ_PG_DSN: "postgresql://eq:eq_dev_password@127.0.0.1:5432/eq_audit"
         run: |
+          sudo apt-get update && sudo apt-get install -y build-essential autoconf automake autoconf-archive libtool pkg-config
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
           cmake --build build -j
@@ -116,6 +116,7 @@ jobs:
           ASAN_OPTIONS: "detect_leaks=1"
           UBSAN_OPTIONS: "print_stacktrace=1:halt_on_error=1"
         run: |
+          sudo apt-get update && sudo apt-get install -y build-essential autoconf automake autoconf-archive libtool pkg-config
           cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize=vptr -fno-omit-frame-pointer" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined -fno-sanitize=vptr" \
@@ -132,6 +133,7 @@ jobs:
         env:
           TSAN_OPTIONS: "halt_on_error=1"
         run: |
+          sudo apt-get update && sudo apt-get install -y build-essential autoconf automake autoconf-archive libtool pkg-config
           cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer" \
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread" \
@@ -147,6 +149,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y clang-tidy lcov
       - name: Build with Coverage & Run clang-tidy
         run: |
+          sudo apt-get update && sudo apt-get install -y build-essential autoconf automake autoconf-archive libtool pkg-config
           cmake -S . -B build-cov -DENABLE_COVERAGE=ON \
             -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
           cmake --build build-cov -j
