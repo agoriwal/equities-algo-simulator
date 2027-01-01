@@ -11,8 +11,8 @@ jobs:
     name: 1. C++20 Unit Tests, Benchmark & Config Validation
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
       - run: python -m sims.config_validator --dev config/risk_dev.json --prod config/risk_prod.json
@@ -29,8 +29,8 @@ jobs:
     name: 2. Python FIX 4.4 E2E & Open-Loop Latency Gate
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: "pip"
@@ -87,8 +87,8 @@ jobs:
           KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
           KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: "pip"
@@ -110,7 +110,7 @@ jobs:
     name: 4. AddressSanitizer & UndefinedBehaviorSanitizer
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build & Run Tests with ASan + UBSan
         env:
           ASAN_OPTIONS: "detect_leaks=1"
@@ -128,7 +128,7 @@ jobs:
     name: 5. ThreadSanitizer Race Detection
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build & Run Tests with TSan
         env:
           TSAN_OPTIONS: "halt_on_error=1"
@@ -145,7 +145,7 @@ jobs:
     name: 6. clang-tidy Static Analysis & lcov Code Coverage
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: sudo apt-get update && sudo apt-get install -y clang-tidy lcov
       - name: Build with Coverage & Run clang-tidy
         run: |
