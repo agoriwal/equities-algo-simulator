@@ -27,8 +27,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Post-deployment readiness & health probe")
     parser.add_argument("--fix-host", default="127.0.0.1")
     parser.add_argument("--fix-port", type=int, default=5001)
-    parser.add_argument("--metrics-url", default="http://127.0.0.1:9100/metrics
-.1:9100/metrics")
+    parser.add_argument("--metrics-url", default="http://127.0.0.1:9100/metrics")
     args = parser.parse_args()
 
     if not check_tcp(args.fix_host, args.fix_port):

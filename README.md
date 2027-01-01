@@ -113,7 +113,7 @@ stateDiagram-v2
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_TOOLCHAIN_FILE="\$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
+  -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
 cmake --build build -j
 ctest --test-dir build -LE integration --output-on-failure
 ./build/engine_bench
@@ -141,7 +141,7 @@ python -m sims.health_check
 python -m sims.loadgen --venues 4 --clients 2 --rate 100 --duration 15
 ```
 
-Open **Grafana** at `http://localhost:3000` (`admin` / `admin`) or scrape raw metrics at `http://localhost:9100/metrics`.
+Open **Grafana** at `http://127.0.0.1:3000` (default user `admin`; configure `GF_SECURITY_ADMIN_PASSWORD` in `.env`) or scrape raw metrics at `http://127.0.0.1:9100/metrics`.
 
 ---
 
@@ -150,7 +150,8 @@ Open **Grafana** at `http://localhost:3000` (`admin` / `admin`) or scrape raw me
 * **Post-Deployment Readiness & Rollback Probe:**
 
   ```bash
-  python -m sims.health_check --fix-port 5001 --metrics-url http://127.0.0
+  python -m sims.health_check --fix-port 5001 --metrics-url http://127.0.0.1:9100/metrics
+
   ```
 
 * **Wire-Level FIX Packet Capture (`tcpdump`):**
