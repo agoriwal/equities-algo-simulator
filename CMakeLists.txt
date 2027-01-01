@@ -7,10 +7,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+option(ENABLE_COVERAGE "Enable gcov/lcov coverage instrumentation" OFF)
+
 if(MSVC)
   add_compile_options(/W4 /permissive- /EHsc)
 else()
   add_compile_options(-Wall -Wextra -Wpedantic)
+  if(ENABLE_COVERAGE)
+    add_compile_options(--coverage -O0 -g)
+    add_link_options(--coverage)
+  endif()
 endif()
 
 find_package(quickfix CONFIG REQUIRED)
@@ -58,12 +64,15 @@ add_library(algo_metrics
 target_include_directories(algo_metrics PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(algo_metrics PUBLIC algo_fix prometheus-cpp::pull)
 
-# Runnable executables
+# Runnable executables & benchmark
 add_executable(equities_algo_simulator src/main.cpp)
 target_link_libraries(equities_algo_simulator PRIVATE algo_fix algo_messaging algo_store)
 
 add_executable(algo_gateway src/apps/algo_gateway.cpp)
 target_link_libraries(algo_gateway PRIVATE algo_fix algo_messaging algo_store algo_metrics)
+
+add_executable(engine_bench bench/engine_bench.cpp)
+target_link_libraries(engine_bench PRIVATE algo_engine)
 
 # Tests
 enable_testing()

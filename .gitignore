@@ -7,7 +7,4 @@ build-*/
 __pycache__/
 CMakeCache.txt
 CMakeFiles/
-
-
 .venv/
-.vscode/

@@ -1,0 +1,9 @@
+{
+  "environment": "PROD",
+  "max_order_qty": 50000,
+  "max_notional_usd": 5000000,
+  "tick_size_usd": 0.01,
+  "max_orders_per_sec": 1000,
+  "max_price_deviation_bps": 250,
+  "trading_enabled": true
+}

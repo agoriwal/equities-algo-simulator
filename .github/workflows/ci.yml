@@ -1,0 +1,157 @@
+name: Equities Algo Simulator CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  VCPKG_BINARY_SOURCES: "clear;nuget,GitHub,readwrite"
+
+jobs:
+  unit-and-config:
+    name: 1. C++20 Unit Tests, Benchmark & Config Validation
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m sims.config_validator --dev config/risk_dev.json --prod config/risk_prod.json
+      - name: Configure & Build (Release)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake --build build -j
+      - run: ctest --test-dir build -LE integration --output-on-failure
+      - run: ./build/engine_bench
+
+  e2e-latency-gate:
+    name: 2. Python FIX 4.4 E2E & Open-Loop Latency Gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: Build Gateway
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake --build build --target algo_gateway -j
+      - run: pytest -v sims/test_e2e.py
+      - name: Run Open-Loop Load Gate (200 orders/s, p99 < 150ms)
+        run: |
+          ./build/algo_gateway build/gateway.cfg none none 9100 &
+          GW_PID=$!
+          sleep 1
+          python -m sims.health_check --fix-port 5001 --metrics-url http://127.0.0.1:9100/metrics
+
+          python -m sims.loadgen --venues 4 --clients 2 --rate 200 --duration 15 --max-error-rate 0.01 --max-p99-ms 150
+          kill $GW_PID
+
+  docker-integration:
+    name: 3. Full-Stack Docker Integration (Kafka, Redis, Postgres)
+    runs-on: ubuntu-24.04
+    services:
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: eq_audit
+          POSTGRES_USER: eq
+          POSTGRES_PASSWORD: eq_dev_password
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+      kafka:
+        image: apache/kafka:3.8.0
+        ports: ["9092:9092"]
+        env:
+          KAFKA_NODE_ID: 1
+          KAFKA_PROCESS_ROLES: broker,controller
+          KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+          KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+          KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+          KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+          KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+          KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+          KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - run: pip install -r requirements.txt
+      - name: Build & Run C++ & Postgres Integration Suites
+        env:
+          EQ_REDIS_HOST: "127.0.0.1"
+          EQ_KAFKA_BROKERS: "127.0.0.1:9092"
+          EQ_PG_DSN: "postgresql://eq:eq_dev_password@127.0.0.1:5432/eq_audit"
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake --build build -j
+          ctest --test-dir build -L integration --output-on-failure
+          pytest -v audit/test_audit.py
+
+  asan-ubsan:
+    name: 4. AddressSanitizer & UndefinedBehaviorSanitizer
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & Run Tests with ASan + UBSan
+        env:
+          ASAN_OPTIONS: "detect_leaks=1"
+          UBSAN_OPTIONS: "print_stacktrace=1:halt_on_error=1"
+        run: |
+          cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize=vptr -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined -fno-sanitize=vptr" \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake --build build-asan -j
+          ctest --test-dir build-asan -LE integration --output-on-failure
+
+  tsan:
+    name: 5. ThreadSanitizer Race Detection
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build & Run Tests with TSan
+        env:
+          TSAN_OPTIONS: "halt_on_error=1"
+        run: |
+          cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=thread" \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake --build build-tsan -j
+          ctest --test-dir build-tsan -LE integration --output-on-failure
+
+  static-analysis-and-coverage:
+    name: 6. clang-tidy Static Analysis & lcov Code Coverage
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang-tidy lcov
+      - name: Build with Coverage & Run clang-tidy
+        run: |
+          cmake -S . -B build-cov -DENABLE_COVERAGE=ON \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          cmake --build build-cov -j
+          ctest --test-dir build-cov -LE integration --output-on-failure
+          lcov --capture --directory build-cov --output-file coverage.info --ignore-errors mismatch
+          lcov --remove coverage.info '/usr/*' '*/vcpkg_installed/*' '*/tests/*' --output-file coverage_filtered.info
+          lcov --list coverage_filtered.info
+          clang-tidy -p build-cov src/engine/order_engine.cpp src/messaging/event_codec.cpp src/messaging/event_dispatcher.cpp || true
